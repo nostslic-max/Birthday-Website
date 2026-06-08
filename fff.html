@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Surprise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-pink: #ffafbd;
+            --primary-blue: #ffc3a0;
+            --glass: rgba(255, 255, 255, 0.2);
+            --glass-border: rgba(255, 255, 255, 0.3);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+        }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        .page {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.5s ease-in-out;
+        }
+
+        .page.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .title-font {
+            font-family: 'Dancing Script', cursive;
+        }
+
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .heart {
+            position: absolute;
+            color: rgba(255, 105, 180, 0.6);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .btn-grad {
+            background-image: linear-gradient(to right, #FF512F 0%, #DD2476  51%, #FF512F  100%);
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;            
+            box-shadow: 0 0 20px #eee;
+            border-radius: 50px;
+        }
+
+        .btn-grad:hover {
+            background-position: right center;
+        }
+
+        /* Photo Gallery Grid */
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            max-width: 400px;
+        }
+
+        .polaroid {
+            background: white;
+            padding: 10px 10px 25px 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transform: rotate(-2deg);
+            transition: transform 0.3s;
+        }
+
+        .polaroid:nth-child(even) { transform: rotate(3deg); }
+        .polaroid:hover { transform: scale(1.05) rotate(0deg); z-index: 10; }
+
+        /* Customizer sidebar */
+        #customizer {
+            position: fixed;
+            right: -350px;
+            top: 0;
+            width: 320px;
+            height: 100%;
+            background: white;
+            z-index: 1000;
+            transition: 0.3s;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        #customizer.open { right: 0; }
+
+        .gift-box {
+            width: 150px;
+            height: 150px;
+            cursor: pointer;
+            position: relative;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Elements -->
+    <div id="bg-elements" class="fixed inset-0 pointer-events-none"></div>
+
+    <!-- AUDIO (Optional - user must provide link) -->
+    <audio id="bgMusic" loop>
+        <source src="https://www.chosic.com/wp-content/uploads/2021/04/Happy-Birthday-Music.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- PAGE 1: WELCOME -->
+    <div id="page1" class="page active">
+        <div class="glass-card p-8 m-4 max-w-sm w-full relative z-10">
+            <div class="text-6xl mb-4 floating">🎂</div>
+            <h1 class="title-font text-5xl text-pink-600 mb-2" id="displayRecipient">Happy Birthday!</h1>
+            <p class="text-gray-600 mb-4" id="displayDate">Loading date...</p>
+            <p class="text-sm italic text-gray-500 mb-8">With love from <span id="displaySender">Someone Special</span></p>
+            <button onclick="nextPage(2)" class="btn-grad px-8 py-3 font-bold uppercase tracking-widest text-sm focus:outline-none">
+                Open Your Surprise
+            </button>
+        </div>
+    </div>
+
+    <!-- PAGE 2: MESSAGE -->
+    <div id="page2" class="page">
+        <div class="glass-card p-8 m-4 max-w-lg w-full">
+            <h2 class="title-font text-3xl text-pink-600 mb-6">A Message for You</h2>
+            <div id="typewriter" class="text-lg leading-relaxed text-gray-700 min-h-[150px]"></div>
+            <button onclick="nextPage(3)" class="btn-grad mt-8 px-8 py-3 text-sm">Continue ✨</button>
+        </div>
+    </div>
+
+    <!-- PAGE 3: QUESTIONS -->
+    <div id="page3" class="page">
+        <div class="glass-card p-8 m-4 max-w-sm w-full">
+            <div id="questionContainer">
+                <h2 id="currentQuestion" class="text-2xl font-semibold mb-8 text-gray-800">Are you having an amazing birthday?</h2>
+                <div class="flex flex-col gap-4">
+                    <button onclick="handleAnswer()" class="bg-white/50 hover:bg-white p-4 rounded-xl border border-white transition">Yes, absolutely! ❤️</button>
+                    <button onclick="handleAnswer()" class="bg-white/50 hover:bg-white p-4 rounded-xl border border-white transition">Of course! ✨</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAGE 4: GALLERY -->
+    <div id="page4" class="page">
+        <h2 class="title-font text-4xl text-white mb-8 drop-shadow-lg">Beautiful Memories</h2>
+        <div class="photo-grid">
+            <div class="polaroid"><img id="img1" src="https://images.unsplash.com/photo-1513151233558-d860c5398176?w=200" class="w-full h-32 object-cover mb-2"><p class="text-xs italic text-gray-600">The first time...</p></div>
+            <div class="polaroid"><img id="img2" src="https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=200" class="w-full h-32 object-cover mb-2"><p class="text-xs italic text-gray-600">Always smiling</p></div>
+            <div class="polaroid"><img id="img3" src="https://images.unsplash.com/photo-1530103043960-ef38714abb15?w=200" class="w-full h-32 object-cover mb-2"><p class="text-xs italic text-gray-600">Special day</p></div>
+            <div class="polaroid"><img id="img4" src="https://images.unsplash.com/photo-1514525253361-b83f859b73c0?w=200" class="w-full h-32 object-cover mb-2"><p class="text-xs italic text-gray-600">Forever together</p></div>
+        </div>
+        <button onclick="nextPage(5)" class="btn-grad mt-10 px-8 py-3 text-sm">One Last Thing... 🎁</button>
+    </div>
+
+    <!-- PAGE 5: FINAL -->
+    <div id="page5" class="page">
+        <div class="gift-box text-8xl mb-8" onclick="openGift()">🎁</div>
+        <div id="finalMessage" class="hidden glass-card p-8 m-4 max-w-sm">
+            <h2 class="title-font text-4xl text-pink-600 mb-4">Surprise!</h2>
+            <p id="displayFinal" class="text-gray-700 mb-6 font-medium"></p>
+            <p class="text-pink-500 font-bold">I Love You! ❤️</p>
+            <button onclick="toggleCustomizer()" class="mt-6 text-xs text-gray-400 underline">Create Your Own Surprise Link</button>
+        </div>
+    </div>
+
+    <!-- CUSTOMIZER PANEL -->
+    <div id="customizer">
+        <h3 class="font-bold text-xl mb-4">Customize Surprise</h3>
+        <div class="space-y-4 text-sm">
+            <div><label>Recipient Name</label><input type="text" id="inRecipient" class="w-full border p-2 rounded" value="My Dearest"></div>
+            <div><label>Sender Name</label><input type="text" id="inSender" class="w-full border p-2 rounded" value="Your Best Friend"></div>
+            <div><label>Birthday Date</label><input type="text" id="inDate" class="w-full border p-2 rounded" value="June 24th"></div>
+            <div><label>Message</label><textarea id="inMessage" class="w-full border p-2 rounded">Today is your special day and I hope your life is filled with happiness, love, success, and laughter...</textarea></div>
+            <div><label>Final Wish</label><input type="text" id="inFinal" class="w-full border p-2 rounded" value="May all your dreams come true!"></div>
+            <button onclick="generateLink()" class="w-full bg-pink-500 text-white p-3 rounded font-bold">Copy Shareable Link</button>
+            <button onclick="toggleCustomizer()" class="w-full bg-gray-200 p-3 rounded mt-2">Close</button>
+        </div>
+    </div>
+
+    <!-- FAB for Customizer -->
+    <button onclick="toggleCustomizer()" class="fixed bottom-4 right-4 w-10 h-10 bg-white/50 rounded-full flex items-center justify-center shadow-lg z-50">⚙️</button>
+
+    <script>
+        // CONFIGURATION DATA (Defaults)
+        let config = {
+            recipient: "Special Person",
+            sender: "Someone Who Loves You",
+            date: "Today",
+            message: "Today is your special day and I hope your life is filled with happiness, love, success, laughter, and beautiful memories. You deserve all the joy in the world!",
+            questions: ["Are you having an amazing birthday?", "Do you know how special you are?", "Ready for one more surprise?"],
+            final: "I wish you endless happiness, success, and good health. You are truly one of a kind!",
+            photos: [
+                "https://images.unsplash.com/photo-1513151233558-d860c5398176?w=400",
+                "https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=400",
+                "https://images.unsplash.com/photo-1530103043960-ef38714abb15?w=400",
+                "https://images.unsplash.com/photo-1514525253361-b83f859b73c0?w=400"
+            ]
+        };
+
+        let currentQuestionIndex = 0;
+
+        // INITIALIZATION
+        window.onload = () => {
+            parseUrlParams();
+            applyConfig();
+            createHearts();
+        };
+
+        function parseUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            if(params.get('data')) {
+                try {
+                    const decoded = JSON.parse(atob(params.get('data')));
+                    config = {...config, ...decoded};
+                } catch(e) { console.error("Error parsing data"); }
+            }
+        }
+
+        function applyConfig() {
+            document.getElementById('displayRecipient').innerText = "Happy Birthday, " + config.recipient + "!";
+            document.getElementById('displaySender').innerText = config.sender;
+            document.getElementById('displayDate').innerText = config.date;
+            document.getElementById('displayFinal').innerText = config.final;
+            
+            // Set inputs in customizer
+            document.getElementById('inRecipient').value = config.recipient;
+            document.getElementById('inSender').value = config.sender;
+            document.getElementById('inDate').value = config.date;
+            document.getElementById('inMessage').value = config.message;
+            document.getElementById('inFinal').value = config.final;
+        }
+
+        function createHearts() {
+            const bg = document.getElementById('bg-elements');
+            for(let i=0; i<15; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'heart';
+                heart.innerHTML = '❤️';
+                heart.style.left = Math.random() * 100 + 'vw';
+                heart.style.top = Math.random() * 100 + 'vh';
+                heart.style.fontSize = (Math.random() * 20 + 10) + 'px';
+                bg.appendChild(heart);
+                
+                gsap.to(heart, {
+                    y: -100,
+                    x: (Math.random() - 0.5) * 50,
+                    opacity: 0,
+                    duration: 3 + Math.random() * 3,
+                    repeat: -1,
+                    delay: Math.random() * 5
+                });
+            }
+        }
+
+        function nextPage(num) {
+            if(num === 2) {
+                document.getElementById('bgMusic').play().catch(e => console.log("Music blocked until interact"));
+                startTypewriter();
+            }
+            
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page' + num).classList.add('active');
+            
+            if(num === 5) {
+                fireworks();
+            }
+        }
+
+        function startTypewriter() {
+            const text = config.message;
+            const container = document.getElementById('typewriter');
+            container.innerHTML = "";
+            let i = 0;
+            function type() {
+                if (i < text.length) {
+                    container.innerHTML += text.charAt(i);
+                    i++;
+                    setTimeout(type, 50);
+                }
+            }
+            type();
+        }
+
+        function handleAnswer() {
+            currentQuestionIndex++;
+            if(currentQuestionIndex < config.questions.length) {
+                document.getElementById('currentQuestion').innerText = config.questions[currentQuestionIndex];
+                confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
+            } else {
+                nextPage(4);
+            }
+        }
+
+        function openGift() {
+            gsap.to('.gift-box', { scale: 0, duration: 0.5 });
+            setTimeout(() => {
+                document.getElementById('finalMessage').classList.remove('hidden');
+                gsap.from('#finalMessage', { scale: 0, opacity: 0, duration: 1, ease: "back.out" });
+                fireworks();
+            }, 500);
+        }
+
+        function fireworks() {
+            var duration = 5 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) return clearInterval(interval);
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        // CUSTOMIZER FUNCTIONS
+        function toggleCustomizer() {
+            document.getElementById('customizer').classList.toggle('open');
+        }
+
+        function generateLink() {
+            const data = {
+                recipient: document.getElementById('inRecipient').value,
+                sender: document.getElementById('inSender').value,
+                date: document.getElementById('inDate').value,
+                message: document.getElementById('inMessage').value,
+                final: document.getElementById('inFinal').value
+            };
+            
+            const encoded = btoa(JSON.stringify(data));
+            const url = window.location.origin + window.location.pathname + '?data=' + encoded;
+            
+            navigator.clipboard.writeText(url).then(() => {
+                alert("Shareable link copied to clipboard!");
+            });
+        }
+    </script>
+</body>
+</html>
